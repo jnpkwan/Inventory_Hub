@@ -2127,7 +2127,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-11-20 · 14:00';
+const HUB_BUILD = '2026-11-25 · 15:00';
 
 const ROLE_ACTS_AS = { MANAGER: 'EXECUTIVE' };
 function permRole(role) { const r = normRole(role); return ROLE_ACTS_AS[r] || r; }
@@ -3079,7 +3079,7 @@ function getFiltered() {
       const uid = r.id||r.cdf;
       if(sf==='p3_await')  { if(sm!=='')                                    return false; }
       if(sf==='p3_pdf')    { if(sm!=='Approved'||(r.pdfStatus||'')==='Generated') return false; }
-      if(sf==='p3_coord')  { if(sm!=='Approved'||st!=='')         return false; }
+      if(sf==='p3_coord')  { if(sm!=='Approved'||(r.pdfStatus||'')!=='Generated'||st!=='') return false; }
       if(sf==='p3_stchg')    { if(st!=='Changes Requested')         return false; }
       if(sf==='p4_whs')    { if(st!=='Approved'||fl!=='')         return false; }
       if(sf==='p4_act')    { if(fl!=='Sent to WHS')               return false; }
