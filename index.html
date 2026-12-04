@@ -1695,14 +1695,14 @@ html.dark .phc-4{--accent:#6B7FA3}
    Hub: kit :root colours live on #login, keyframes are prefixed lg-, and the
    fonts are the Montserrat/Open Sans already embedded above.
    ═══════════════════════════════════════════════════════════════════════════ */
-#login-screen{padding:0;display:flex;align-items:stretch;justify-content:stretch;background:#10213B;overflow-x:hidden;overflow-y:auto}
+#login-screen{padding:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:#10213B;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #login-screen::before,#login-screen::after{display:none}
 #login{
   --ink:#10213B;--white:#FFFFFF;--green:#22A749;--blue:#1B4DA0;
   --b100:#D6DFEE;--b300:#A8BBDB;--g300:#ABDEBA;
   --ease:cubic-bezier(.4,0,.2,1);
   --mont:Montserrat,Arial,sans-serif;--os:'Open Sans',Arial,sans-serif;
-  flex:1;width:100%;font:400 16px/1.6 var(--os);-webkit-font-smoothing:antialiased;text-align:left;
+  flex:1 0 auto;width:100%;font:400 16px/1.6 var(--os);   /* grows past the screen so the page scrolls (was squeezed and clipped on phones) */-webkit-font-smoothing:antialiased;text-align:left;
 }
 #login *{box-sizing:border-box}
 #login button,#login input{font:inherit;color:inherit}
@@ -1714,7 +1714,7 @@ html.dark .phc-4{--accent:#6B7FA3}
 #login .wrap{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;justify-content:space-between;padding:32px 24px 0;max-width:1120px;width:100%;margin:0 auto}
 #login .brand{display:flex;flex-direction:column;align-items:center;gap:16px;color:var(--white)}
 #login .brand img{width:96px}
-#login .panel{display:grid;grid-template-columns:1fr;gap:48px;align-items:center;padding:64px 0}
+#login .panel{display:grid;grid-template-columns:minmax(0,1fr);gap:48px;align-items:center;padding:64px 0}
 #login .lg-name{margin:0;font:800 clamp(64px,9vw,124px)/.92 var(--mont);letter-spacing:-.035em;color:#fff;white-space:normal}
 #login .lead{color:var(--b100);max-width:24ch;margin:18px 0 0;font-size:clamp(19px,1.9vw,24px);line-height:1.4}
 
@@ -2211,7 +2211,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-04 · 16:00';
+const HUB_BUILD = '2026-12-04 · 17:00';
 
 const ROLE_ACTS_AS = { MANAGER: 'EXECUTIVE' };
 function permRole(role) { const r = normRole(role); return ROLE_ACTS_AS[r] || r; }
