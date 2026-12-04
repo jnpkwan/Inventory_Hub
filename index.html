@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="login-on">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#22A749">
-<script>try{if(localStorage.getItem('hub_theme')==='dark'){document.documentElement.classList.add('dark');document.querySelector('meta[name=theme-color]').content='#171717'}}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10213B">
+<script>try{if(localStorage.getItem('hub_theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
@@ -1776,6 +1776,25 @@ html.dark .phc-4{--accent:#6B7FA3}
   #login.exit .panel>div:first-child,#login.exit form{animation:lg-lift .42s var(--ease) forwards}
   #login.exit .ghost{animation:lg-bloom .7s var(--ease) forwards}
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PHONES: no white strip at the bottom (Dec 2026). The page behind the app —
+   under Safari's floating toolbar, and past the bottom when you over-scroll —
+   is always the colour of the screen on top of it.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html,body{background-color:var(--rk-mist)}                       /* light page colour */
+html.dark,html.dark body{background-color:#171717!important}     /* dark page colour; keeps the grid */
+html.login-on,html.login-on body{background:#10213B!important}   /* Acacia navy on the sign-in */
+/* landscape iPhone: keep content clear of the notch now the page runs edge to edge */
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+/* the sign-in fills the phone and clears the notch and home bar */
+#login{min-height:100vh;min-height:100dvh}
+#login .wrap{padding-top:calc(32px + env(safe-area-inset-top))}
+#login .base{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:860px){#login .wrap{padding-top:calc(48px + env(safe-area-inset-top))}}
+/* phones: Command Center as an icon button, so Sign out stays on screen */
+@media (max-width:768px){#cc-btn{width:40px;padding-left:0!important;padding-right:0!important;justify-content:center}#cc-btn .cc-lbl{display:none}}
+@media print{html,body,html.dark,html.dark body,html.login-on,html.login-on body{background:#fff!important}}
 </style>
 </head>
 <body>
@@ -1833,7 +1852,7 @@ html.dark .phc-4{--accent:#6B7FA3}
         <span id="user-nm"></span>
         <span id="user-role-badge" style="font-size:9.5px;color:#888"></span>
       </div>
-      <button class="btn btn-outline btn-sm" id="cc-btn" style="display:none" onclick="openCommandCenter()" title="Executive Command Center">🛰 Command Center</button>
+      <button class="btn btn-outline btn-sm" id="cc-btn" style="display:none" onclick="openCommandCenter()" title="Executive Command Center" aria-label="Command Center">🛰<span class="cc-lbl"> Command Center</span></button>
       <button class="btn btn-outline btn-sm" id="theme-btn" onclick="toggleTheme()" title="Dark mode" aria-label="Dark mode"><svg class="ic-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="ic-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg></button>
       <button class="btn btn-outline btn-sm" onclick="doLogout()" title="Sign out">⏻</button>
     </div>
@@ -2192,7 +2211,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-04 · 10:00';
+const HUB_BUILD = '2026-12-04 · 16:00';
 
 const ROLE_ACTS_AS = { MANAGER: 'EXECUTIVE' };
 function permRole(role) { const r = normRole(role); return ROLE_ACTS_AS[r] || r; }
@@ -2319,8 +2338,16 @@ function syncThemeBtn() {
   const dark = document.documentElement.classList.contains('dark');
   const b = document.getElementById('theme-btn');
   if (b) { b.title = dark ? 'Light mode' : 'Dark mode'; b.setAttribute('aria-label', b.title); }
+  syncCanvas();
+}
+// Phones: the page behind the app (under Safari's toolbar, past the bottom)
+// and the browser bar match whatever screen is showing.
+function syncCanvas() {
+  const de = document.documentElement;
+  const login = getComputedStyle(document.getElementById('login-screen')).display !== 'none';
+  de.classList.toggle('login-on', login);
   const m = document.querySelector('meta[name=theme-color]');
-  if (m) m.content = dark ? '#171717' : '#22A749';
+  if (m) m.content = login ? '#10213B' : (de.classList.contains('dark') ? '#171717' : '#F5F5F5');
 }
 syncThemeBtn();
 
@@ -2355,6 +2382,7 @@ function doLogout() {
   if (S.phaseFilter === 'cc') { S.phaseFilter = 'p3'; S.subFilter = PHASE_DEFAULT_SUB.p3; }
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
+  syncCanvas();
   document.getElementById('lu').value = '';
   document.getElementById('lp').value = '';
   document.getElementById('login-err').style.display = 'none';
@@ -2620,6 +2648,7 @@ function refreshStoreSelect(id) {
 function startApp() {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
+  syncCanvas();
 
   // Set API URL display
 
