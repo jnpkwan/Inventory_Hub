@@ -1483,10 +1483,10 @@ html.dark #user-role-badge{background:var(--dk-3);color:var(--dk-tx2)!important}
 html.dark .btn-outline,html.dark #cc-btn{background:transparent;color:var(--dk-tx);box-shadow:inset 0 0 0 1.5px var(--dk-line3)}
 html.dark .btn-outline:hover,html.dark #cc-btn:hover{background:var(--dk-green);color:#fff;box-shadow:inset 0 0 0 1.5px var(--dk-green)}
 html.dark header [onclick="doLogout()"]:hover{background:var(--rk-red);box-shadow:inset 0 0 0 1.5px var(--rk-red)}
-#theme-btn{display:inline-flex;align-items:center;justify-content:center;padding-left:0!important;padding-right:0!important;width:44px}
+#theme-btn,#signout-btn{display:inline-flex;align-items:center;justify-content:center;padding-left:0!important;padding-right:0!important;width:44px}
 #theme-btn .ic-sun,html.dark #theme-btn .ic-moon{display:none}
 html.dark #theme-btn .ic-sun{display:block}
-@media (max-width:768px){#theme-btn{width:40px}}
+@media (max-width:768px){#theme-btn,#signout-btn{width:40px}}
 
 /* ── Phase cards: like the Document Generator menu — #2C2C2C when open, green edge ── */
 html.dark .phc{background:var(--dk-1);box-shadow:inset 0 0 0 1px var(--dk-line)}
@@ -1854,7 +1854,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       </div>
       <button class="btn btn-outline btn-sm" id="cc-btn" style="display:none" onclick="openCommandCenter()" title="Executive Command Center" aria-label="Command Center">🛰<span class="cc-lbl"> Command Center</span></button>
       <button class="btn btn-outline btn-sm" id="theme-btn" onclick="toggleTheme()" title="Dark mode" aria-label="Dark mode"><svg class="ic-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="ic-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg></button>
-      <button class="btn btn-outline btn-sm" onclick="doLogout()" title="Sign out">⏻</button>
+      <button class="btn btn-outline btn-sm" id="signout-btn" onclick="doLogout()" title="Sign out" aria-label="Sign out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.2v9.3"/><path d="M18.5 5.9a9.2 9.2 0 1 1-13 0"/></svg></button>
     </div>
   </div>
 </header>
@@ -2211,7 +2211,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-04 · 17:00';
+const HUB_BUILD = '2026-12-06 · 23:30';
 
 const ROLE_ACTS_AS = { MANAGER: 'EXECUTIVE' };
 function permRole(role) { const r = normRole(role); return ROLE_ACTS_AS[r] || r; }
