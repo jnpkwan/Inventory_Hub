@@ -2211,7 +2211,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-06 · 23:30';
+const HUB_BUILD = '2026-12-10 · 12:00';
 
 const ROLE_ACTS_AS = { MANAGER: 'EXECUTIVE' };
 function permRole(role) { const r = normRole(role); return ROLE_ACTS_AS[r] || r; }
@@ -4571,17 +4571,17 @@ const refLocked = isEdit && permRole(S.user.role) !== 'EXECUTIVE' && !!String(r.
     <div class="section-label">Dates</div>
     <div class="frow"><div class="fg">
       <label>WHS ${isNew?'<span class="req">*</span>':''}</label>
-      <input type="date" id="f-dWhs" value="${r.dWhs||''}" oninput="syncDateLocks()" data-p6locked="${p6Locked}">
+      <input type="date" id="f-dWhs" max="${todayLocalISO()}" value="${r.dWhs||''}" oninput="syncDateLocks()" data-p6locked="${p6Locked}">
     </div><div class="fg">
       <label id="hub1-lbl">WHS → SDC</label>
-      <input type="date" id="f-hub1" value="${r.dSdc||r.dDirect||''}" oninput="syncDateLocks()">
+      <input type="date" id="f-hub1" max="${todayLocalISO()}" value="${r.dSdc||r.dDirect||''}" oninput="syncDateLocks()">
     </div></div>
     <div class="frow" id="hub2-row"><div class="fg" id="hub2-cell">
       <label id="hub2-lbl">SDC → Stores</label>
-      <input type="date" id="f-hub2" value="${r.dSdc2||r.dCdc2||''}" oninput="syncDateLocks()">
+      <input type="date" id="f-hub2" max="${todayLocalISO()}" value="${r.dSdc2||r.dCdc2||''}" oninput="syncDateLocks()">
     </div><div class="fg">
       <label>Received in Store</label>
-      <input type="date" id="f-dRecv" value="${r.dRecv||''}" oninput="syncDateLocks()" onfocus="syncDateLocks()">
+      <input type="date" id="f-dRecv" max="${todayLocalISO()}" value="${r.dRecv||''}" oninput="syncDateLocks()" onfocus="syncDateLocks()">
     </div></div>
 
     <div class="section-label">Shipment Details</div>
@@ -4602,6 +4602,13 @@ const refLocked = isEdit && permRole(S.user.role) !== 'EXECUTIVE' && !!String(r.
     </div></div>
 
   `;
+}
+
+// Today on this device (Manila), as YYYY-MM-DD. toISOString() is UTC, which
+// before 8am in Manila is still yesterday.
+function todayLocalISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
 function syncDateLocks() {
@@ -4928,7 +4935,7 @@ function spOpenModal() {
         <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px">
           <div>
             <label style="display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--slate);margin-bottom:4px">Order date (WHS) <span style="color:var(--red)">*</span></label>
-            <input type="date" id="sp-dwhs" value="${new Date().toISOString().slice(0,10)}"
+            <input type="date" id="sp-dwhs" value="${todayLocalISO()}" max="${todayLocalISO()}"
               style="padding:7px 10px;border:1px solid var(--silver);border-radius:8px;font-size:12.5px">
           </div>
           <div style="font-size:11px;color:#999;padding-bottom:9px">Applies to every line in this batch</div>
@@ -5013,7 +5020,9 @@ function spUpdateSummary() {
 function spValidate() {
   const { filled, byStore } = spGroup();
   const errs = [];
-  if (!document.getElementById('sp-dwhs')?.value) errs.push('Pick the order date.');
+  const spD = document.getElementById('sp-dwhs')?.value || '';
+  if (!spD) errs.push('Pick the order date.');
+  else if (spD > todayLocalISO()) errs.push("The order date can't be in the future.");
   if (!filled.length) errs.push('Add at least one line.');
   filled.forEach((r, i) => {
     const n = SP.rows.indexOf(r) + 1;
@@ -7429,6 +7438,18 @@ async function saveRecord() {
     if(anyDispatchDate && (!vals.route || vals.route==='Unknown')) {
       toast('Pumili muna ng Route bago mag-log ng dispatch dates.','err'); return;
     }
+  }
+  // No future dates — these record things that have already happened
+  {
+    const today = todayLocalISO();
+    const lbl = id => (document.getElementById(id)?.textContent || '').trim();
+    const future = [
+      ['WHS', vals.dWhs],
+      [lbl('hub1-lbl') || 'WHS → Hub', vals.dSdc || vals.dDirect || vals.dCdc],
+      [lbl('hub2-lbl') || 'Hub → Store', vals.dSdc2 || vals.dCdc2],
+      ['Received in Store', vals.dRecv],
+    ].find(([, v]) => v && v > today);
+    if (future) { toast(`${future[0]} date can't be in the future. Use today or an earlier date.`, 'err'); return; }
   }
   // Date sequence validation — always enforced on edit and add
   const d = (v) => v ? new Date(v) : null;
