@@ -2211,7 +2211,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-10 · 12:00';
+const HUB_BUILD = '2026-12-15 · 12:00';
 
 const ROLE_ACTS_AS = { MANAGER: 'EXECUTIVE' };
 function permRole(role) { const r = normRole(role); return ROLE_ACTS_AS[r] || r; }
@@ -2352,6 +2352,9 @@ function syncCanvas() {
 syncThemeBtn();
 
 function doLogout() {
+  // End the session on the server too (the body is built before this returns,
+  // so it still carries the token; nothing waits for the answer)
+  if (S.user?.token && CFG.apiUrl && !CFG.offline) gasPost('logout', {}).catch(() => {});
   try {
     localStorage.removeItem('acacia_session');
     localStorage.removeItem('acacia_lastActive');
@@ -9292,10 +9295,11 @@ async function gasPost(action, payload, retryOf) {
   const resp = await fetch(url.toString(), {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ ...payload, action })
+    body: JSON.stringify({ ...payload, action, _t: S.user?.token || undefined })
   });
   const data = await resp.json();
   if(!data.ok) {
+    if (data.authFailed) { sessionEnded(); throw new Error(data.error || 'Your session has ended. Sign in again.'); }
     // Lost in transit: the server saved nothing, so sending it again is safe.
     // One automatic retry; if that works, the server clears the failure.
     if (data.lostInTransit && !retryOf) {
@@ -9313,6 +9317,7 @@ async function gasGet(action, params={}) {
   url.searchParams.set('action',action);
   url.searchParams.set('_build', HUB_BUILD);   // lets a failure log say "from the Hub, build …"
   Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,v));
+  if (S.user?.token) url.searchParams.set('_t', S.user.token);
   // Reads get a time limit. Without one, a request that never comes back (a
   // laptop sleeping mid-request, Apps Script stalling) left the Hub on
   // "Syncing…" forever. Reads are safe to retry; saves (gasPost) have no
@@ -9324,8 +9329,20 @@ async function gasGet(action, params={}) {
   catch (e) { throw e && e.name === 'AbortError' ? new Error(`no reply from Apps Script after ${READ_TIMEOUT_MS / 1000} seconds`) : e; }
   finally { clearTimeout(timer); }
   const data = await resp.json();
-  if(!data.ok) throw new Error(data.error||'API error');
+  if(!data.ok) {
+    if (data.authFailed) { sessionEnded(); throw new Error(data.error || 'Your session has ended. Sign in again.'); }
+    throw new Error(data.error||'API error');
+  }
   return data.data;
+}
+
+// The server refused the session (expired, signed out elsewhere, or the user
+// was switched off): back to the sign-in screen with a plain message. Runs
+// once, however many requests were in flight.
+function sessionEnded() {
+  if (!S.user) return;
+  doLogout();
+  showLoginErr('Your session has ended. Sign in again.');
 }
 
 /* ══════════════════ EXPORT ══════════════════ */
