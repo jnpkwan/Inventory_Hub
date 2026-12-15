@@ -1795,6 +1795,28 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 /* phones: Command Center as an icon button, so Sign out stays on screen */
 @media (max-width:768px){#cc-btn{width:40px;padding-left:0!important;padding-right:0!important;justify-content:center}#cc-btn .cc-lbl{display:none}}
 @media print{html,body,html.dark,html.dark body,html.login-on,html.login-on body{background:#fff!important}}
+
+/* ═══ PAUSE NEW ORDERS (Dec 2026) — banner and the Command Center switch ═══ */
+.pause-banner{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:12px 16px;border-radius:14px;
+  background:#FDF1D8;color:#5C4300;box-shadow:inset 0 0 0 1px #F2C96B,inset 5px 0 0 #E0A21B}
+.pause-banner .pb-row{display:flex;align-items:center;gap:14px}
+.pause-banner .pb-row+.pb-row{padding-top:10px;border-top:1px solid rgba(200,138,0,.3)}
+.pause-banner .pb-ic{display:flex;color:#C88A00}
+html.dark .pause-banner .pb-ic{color:#E0A21B}
+.pz-ic{vertical-align:-2px;margin-right:2px}
+.pause-banner .pb-tx{flex:1;min-width:0;font-size:13.5px;line-height:1.45}
+.pause-banner .pb-tx b{display:block;font:800 14.5px var(--rk-display,Montserrat,sans-serif);color:#3D2C00}
+.pause-banner .pb-btn{background:#1B4DA0;color:#fff;border:0;white-space:nowrap}
+.pause-banner .pb-btn:hover{background:var(--rk-green7,#1A713E);color:#fff}
+.cc-head .cc-pause{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.cc-head .cc-pause:hover{background:#E0A21B;color:#1A1A1A;box-shadow:none}
+.cc-head .cc-resume{background:#E0A21B;color:#1A1A1A;border:0}
+.cc-head .cc-resume:hover{background:var(--rk-green7,#1A713E);color:#fff}
+html.dark .pause-banner{background:#2F2810;color:#F1CC6B;box-shadow:inset 0 0 0 1px #6B5A24,inset 5px 0 0 #E0A21B}
+html.dark .pause-banner .pb-tx b{color:#FFE2A0}
+html.dark .pause-banner .pb-btn{background:#3F74CF}
+@media (max-width:768px){.pause-banner .pb-row{align-items:flex-start;flex-wrap:wrap}.pause-banner .pb-btn{margin-left:36px}}
+@media print{.pause-banner{display:none!important}}
 </style>
 </head>
 <body>
@@ -1863,6 +1885,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   <!-- sticky-bar removed with the month filter; sync state shows in the header pill.
        #sync-info is kept off-screen so setConn() has somewhere to write. -->
   <div class="sync-info" id="sync-info" style="display:none"></div>
+  <div class="pause-banner" id="pause-banner" role="status" style="display:none"></div>
   <div class="ph-summary" id="ph-summary"></div>
   <div id="sub-summary" class="sub-sticky"></div>
 
@@ -2211,7 +2234,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-15 · 18:00';
+const HUB_BUILD = '2026-12-15 · 22:00';
 
 // LEAD_COORDINATOR does the IA's work (IAs report to them), so every IA
 // permission applies; the Coordinator's store-approval steps are added where
@@ -2407,6 +2430,7 @@ function doLogout() {
   S.records = [];
   S.hist = {};
   S._cc = null;
+  S.ordersPaused = null; S.p4Paused = null; renderPauseBanner();
   if (S.phaseFilter === 'cc') { S.phaseFilter = 'p3'; S.subFilter = PHASE_DEFAULT_SUB.p3; }
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
@@ -2881,7 +2905,7 @@ async function loadData() {
    the ticket is actually fixed. A ticket already under "Fix" isn't repeated
    under "Next steps".
 ═════════════════════════════════════════════════════ */
-function todoIsViewer() { return !!S.user && ['IS', 'COORDINATOR'].includes(normRole(S.user.role)); }
+function todoIsViewer() { return !!S.user && ['IS', 'COORDINATOR', 'LEAD_COORDINATOR'].includes(normRole(S.user.role)); }
 function todoIsSC() { return !!S.user && normRole(S.user.role) === 'COORDINATOR'; }
 
 /* ── Sales Coordinator version ─────────────────────────────────────────────
@@ -2953,7 +2977,9 @@ function todoNextStep(r) {
     if (sm === 'Approved' && (r.pdfStatus || '') !== 'Generated') return { label: 'Generate the PDF', rank: 3 };
     if ((r.merchStatus || '') !== 'Reviewed' && st === '') return { label: 'Merchandiser review — enter changes or approve', rank: 4 };
     if (st === 'Changes Requested') return { label: 'Store asked for changes — update and begin fulfillment', rank: 5 };
-    return null;               // waiting on the Store Manager (a Coordinator step)
+    // Waiting on the Store Manager: a Coordinator step, which a Lead Coordinator also does
+    if (isLeadCoord() && st === '' && (r.merchStatus || '') === 'Reviewed') return { label: "Record the Store Manager's decision", rank: 4.5 };
+    return null;
   }
   const b = p4Bucket(r);       // Phase 4
   if (b === 'WHS Prepare Order') return { label: 'Send to the warehouse', rank: 6 };
@@ -4887,6 +4913,7 @@ function openApprovalModal(uid, phase, action) {
 }
 
 async function saveApproval(uid, phase, action) {
+  if (phase === 'store' && action === 'approve' && p4PausedStop()) return;   // would move it to Phase 4
   const noteEl = document.getElementById('wf-note');
   const coordEl = document.getElementById('wf-coord-note');
   const note = noteEl?.value.trim()||'';
@@ -4953,6 +4980,7 @@ const SP = { rows: null };
 function spBlankRow() { return { store:'', acaciaRef:'', sku:'', desc:'', qty:'' }; }
 
 function spOpenModal() {
+  if (ordersPausedStop() || p4PausedStop()) return;
   if (!['IS','EXECUTIVE'].includes(permRole(S.user?.role||''))) {
     toast('Only Inventory Associates can raise a spare parts order.', 'err'); return;
   }
@@ -5086,6 +5114,7 @@ function spValidate() {
 }
 
 async function spSubmit() {
+  if (ordersPausedStop() || p4PausedStop()) return;
   const errs = spValidate();
   const warn = document.getElementById('sp-warn');
   if (errs.length) {
@@ -5345,6 +5374,7 @@ function p4RunExport() {
 }
 
 function p3OpenUploadModal() {
+  if (ordersPausedStop()) return;
   // Build the modal on first open
   let m = document.getElementById('p3-upload-modal');
   if (!m) {
@@ -5891,6 +5921,7 @@ function p3UpdateSelectedCount() {
 
 async function p3ConfirmBatchCreate() {
   if (!P3._staged || !P3._staged.length) return;
+  if (ordersPausedStop()) return;
   const btn = document.getElementById('p3-confirm-btn');
   btn.disabled = true;
 
@@ -7157,6 +7188,7 @@ async function generateFinalCDF(uid) {
    values on each line stay intact for history.
 ══════════════════════════════════════════════════════════════════════ */
 async function pushToFulfillment(uid) {
+  if (p4PausedStop()) return;
   const r = S.records.find(x => (x.id || x.cdf) === uid);
   if (!r) return;
 
@@ -7547,6 +7579,8 @@ async function saveRecord() {
 
 /* ══════════════════ API CRUD ══════════════════ */
 async function apiAddCDF(vals) {
+  if (S.ordersPaused) throw new Error(ordersPausedMsg());
+  if (S.p4Paused) throw new Error(p4PausedMsg());   // manual entries land in Phase 4
   const tempId = 'local-'+Date.now();
   const now = new Date().toISOString();
   const user = S.user.username;
@@ -8429,15 +8463,19 @@ function storeLikeness(a, b) {   // 0–1, letter pairs in common
 }
 function ccVisibility(records, users, bibleStores) {
   const { listed, byStore } = ccStoreIAs(users || []);
-  const coords = (users || []).filter(u => u.active && u.hasId && normRole(u.role) === 'COORDINATOR')
+  // A Lead Coordinator is coordinator of record for their own list (not for
+  // the team they oversee), so their list counts here too.
+  const coords = (users || []).filter(u => u.active && u.hasId && (normRole(u.role) === 'COORDINATOR'
+      || (normRole(u.role) === 'LEAD_COORDINATOR' && storeList(u.assignedStores).length)))
     .map(u => ({ u, all: String(u.assignedStores || '').trim() === '*', stores: new Set(storeList(u.assignedStores)) }));
   const coordAll = coords.some(c => c.all);
   const coordKeys = new Set(coords.flatMap(c => [...c.stores]));
   // Every name on an IA's / a Coordinator's list (as written), for the hint.
   // Each group only looks at the lists that matter to it.
   const known = { IS: [], COORDINATOR: [] };
-  (users || []).filter(u => u.active && known[normRole(u.role)]).forEach(u => String(u.assignedStores || '').split(/[,;\r\n]+/)
-    .map(x => x.trim()).filter(x => x && x !== '*').forEach(x => known[normRole(u.role)].push({ name: x, who: u.username })));
+  const kg = u => { const r = normRole(u.role); return r === 'LEAD_COORDINATOR' ? 'COORDINATOR' : r; };
+  (users || []).filter(u => u.active && known[kg(u)]).forEach(u => String(u.assignedStores || '').split(/[,;\r\n]+/)
+    .map(x => x.trim()).filter(x => x && x !== '*').forEach(x => known[kg(u)].push({ name: x, who: u.username })));
   const hint = (store, role) => {
     const pool = known[role], who = role === 'IS' ? 'IA' : 'Coordinator';
     const same = pool.find(k => storeCompact(k.name) === storeCompact(store));
@@ -8750,7 +8788,7 @@ function ccSystemChecks(cc) {
       // from their view — list every name the Bible doesn't have.
       if (cc.stores) {
         const known = new Set(cc.stores.map(st => storeKey(st.store)));
-        const bad = active.filter(u => ['IS', 'COORDINATOR'].includes(normRole(u.role)))
+        const bad = active.filter(u => ['IS', 'COORDINATOR', 'LEAD_COORDINATOR'].includes(normRole(u.role)))
           .map(u => ({ u, miss: storeList(u.assignedStores).filter(k => k !== '*' && !known.has(k)) }))
           .filter(x => x.miss.length);
         if (bad.length) add('amber', 'Store lists: names not in the Bible',
@@ -8919,7 +8957,9 @@ function ccRender(force) {
   const head = `<div class="cc-head">
       <span class="cc-title">🛰 Command Center</span>
       <span class="cc-sub">${cc.loading ? 'Checking…' : cc.loadedAt ? 'Checked ' + histStamp(cc.loadedAt) : ''}</span>
-      <button class="btn btn-outline btn-sm" style="margin-left:auto" onclick="ccExportReport()" ${cc.loadedAt && !cc.loading && !cc.offline ? '' : 'disabled'} title="Excel for the team: anomalies, stuck tickets and stores with no delivery">⬇ Download report</button>
+      <button class="btn btn-sm ${S.ordersPaused ? 'cc-resume' : 'cc-pause'}" style="margin-left:auto" onclick="ccTogglePause('new')" title="${S.ordersPaused ? 'Let new orders be created again' : 'Stop new orders being created; orders in progress carry on'}">${S.ordersPaused ? '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg> Resume new orders' : '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg> Pause new orders'}</button>
+      <button class="btn btn-sm ${S.p4Paused ? 'cc-resume' : 'cc-pause'}" onclick="ccTogglePause('phase4')" title="${S.p4Paused ? 'Let tickets move into Phase 4 again' : 'Keep tickets in Phase 3: no store approval, no Begin Fulfillment, no spare parts orders'}">${S.p4Paused ? '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg> Resume sending to Phase 4' : '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg> Pause sending to Phase 4'}</button>
+      <button class="btn btn-outline btn-sm" onclick="ccExportReport()" ${cc.loadedAt && !cc.loading && !cc.offline ? '' : 'disabled'} title="Excel for the team: anomalies, stuck tickets and stores with no delivery">⬇ Download report</button>
       <button class="btn btn-outline btn-sm" onclick="ccLoad()" ${cc.loading ? 'disabled' : ''}>↻ Recheck</button>
     </div>`;
   if (cc.loading && !cc.loadedAt) { el.innerHTML = head + `<div class="cc-empty">Running checks…</div>`; return; }
@@ -9353,6 +9393,7 @@ async function gasPost(action, payload, retryOf) {
     body: JSON.stringify({ ...payload, action, _t: S.user?.token || undefined })
   });
   const data = await resp.json();
+  syncOrderPause(data);
   if(!data.ok) {
     if (data.authFailed) { sessionEnded(); throw new Error(data.error || 'Your session has ended. Sign in again.'); }
     // Lost in transit: the server saved nothing, so sending it again is safe.
@@ -9384,11 +9425,72 @@ async function gasGet(action, params={}) {
   catch (e) { throw e && e.name === 'AbortError' ? new Error(`no reply from Apps Script after ${READ_TIMEOUT_MS / 1000} seconds`) : e; }
   finally { clearTimeout(timer); }
   const data = await resp.json();
+  syncOrderPause(data);
   if(!data.ok) {
     if (data.authFailed) { sessionEnded(); throw new Error(data.error || 'Your session has ended. Sign in again.'); }
     throw new Error(data.error||'API error');
   }
   return data.data;
+}
+
+/* ── Pause switches (Executives, in the Command Center) ────────────────────
+   'new'    — Pause new orders: no Upload Replenishment Order, no spare parts
+              order, no manual entry.
+   'phase4' — Pause sending to Phase 4: no ticket moves from Phase 3 into
+              Phase 4 (the store's approval, Begin Fulfillment), and no spare
+              parts order (it lands in Phase 4). Slows what reaches the warehouse.
+   The server enforces both and says in every answer whether each is on
+   (ordersPaused / phase4Paused = {by, name, at}); the Hub shows a banner and
+   stops the buttons with a message. Tickets already past each point carry on. */
+function syncOrderPause(data) {
+  if (!data || typeof data !== 'object' || !('ok' in data) || data.lostInTransit) return;
+  const n = data.ordersPaused || null, f = data.phase4Paused || null;
+  if (JSON.stringify([n, f]) === JSON.stringify([S.ordersPaused || null, S.p4Paused || null])) return;
+  S.ordersPaused = n; S.p4Paused = f;
+  renderPauseBanner();
+  if (S.phaseFilter === 'cc' && typeof ccRender === 'function') ccRender(true);
+}
+function ordersPausedMsg() {
+  const p = S.ordersPaused || {};
+  return 'New orders are paused' + (p.name ? ' by ' + p.name : '') + '. An Executive can resume them in the Command Center.';
+}
+function p4PausedMsg() {
+  const p = S.p4Paused || {};
+  return 'Sending orders to Phase 4 is paused' + (p.name ? ' by ' + p.name : '') + '. The ticket stays in Phase 3 until an Executive resumes it in the Command Center.';
+}
+function ordersPausedStop() { if (!S.ordersPaused) return false; toast(ordersPausedMsg(), 'err'); return true; }
+function p4PausedStop()     { if (!S.p4Paused) return false; toast(p4PausedMsg(), 'err'); return true; }
+function renderPauseBanner() {
+  const el = document.getElementById('pause-banner');
+  if (!el) return;
+  const n = S.ordersPaused, f = S.p4Paused;
+  if ((!n && !f) || !S.user) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const exec = permRole(S.user.role) === 'EXECUTIVE';
+  const who = p => p && p.name ? ` Paused by ${esc(p.name)}${p.at ? ' · ' + esc(histStamp(p.at)) : ''}.` : '';
+  const row = (title, text, p, which) => `<div class="pb-row">
+      <span class="pb-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.5 8v8M14.5 8v8"/></svg></span>
+      <div class="pb-tx"><b>${title}</b><span>${text}${who(p)}</span></div>
+      ${exec ? `<button class="btn btn-sm pb-btn" onclick="ccTogglePause('${which}')"><svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg> Resume</button>` : ''}</div>`;
+  el.innerHTML = (n ? row('New orders are paused', 'No replenishment order can be uploaded and no spare parts order raised until an Executive resumes. Orders already in progress keep moving.', n, 'new') : '')
+    + (f ? row('Sending orders to Phase 4 is paused', "Tickets stay in Phase 3: the store's approval can't be recorded and fulfillment can't begin, and no spare parts order can be raised. Tickets already in Phase 4 keep moving.", f, 'phase4') : '');
+  el.style.display = '';
+}
+async function ccTogglePause(which = 'new') {
+  if (permRole(S.user?.role) !== 'EXECUTIVE') return;
+  const p4 = which === 'phase4';
+  const on = !(p4 ? S.p4Paused : S.ordersPaused);
+  const ask = p4
+    ? (on ? "Pause sending orders to Phase 4?\n\nTickets stay in Phase 3: nobody can record the store's approval or begin fulfillment, and no spare parts order can be raised, until you resume. Tickets already in Phase 4 keep moving."
+          : 'Resume sending orders to Phase 4?')
+    : (on ? 'Pause new orders?\n\nNobody can upload a replenishment order or raise a spare parts order until you resume. Orders already in progress keep moving.'
+          : 'Resume new orders?');
+  if (!confirm(ask)) return;
+  try {
+    await gasPost('setOrderPause', { username: S.user.username, paused: on, which: p4 ? 'phase4' : 'new' });
+    toast(p4 ? (on ? 'Sending to Phase 4 paused' : 'Sending to Phase 4 resumed') : (on ? 'New orders paused' : 'New orders resumed'));
+  } catch (e) { toast(e.message, 'err'); }
+  renderPauseBanner();
+  if (S.phaseFilter === 'cc') ccRender(true);
 }
 
 // The server refused the session (expired, signed out elsewhere, or the user
