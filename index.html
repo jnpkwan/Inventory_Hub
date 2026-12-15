@@ -2241,7 +2241,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-15 · 17:31';
+const HUB_BUILD = '2026-12-15 · 21:15';
 
 // LEAD_COORDINATOR does the IA's work (IAs report to them), so every IA
 // permission applies; the Coordinator's store-approval steps are added where
@@ -9551,10 +9551,10 @@ async function gasGet(action, params={}) {
 function syncOrderPause(data) {
   if (!data || typeof data !== 'object' || !('ok' in data) || data.lostInTransit) return;
   const n = data.ordersPaused || null, f = data.phase4Paused || null;
-  if (JSON.stringify([n, f]) === JSON.stringify([S.ordersPaused || null, S.p4Paused || null])) return;
+  const same = JSON.stringify([n, f]) === JSON.stringify([S.ordersPaused || null, S.p4Paused || null]);
   S.ordersPaused = n; S.p4Paused = f;
-  renderPauseBanner();
-  if (S.phaseFilter === 'cc' && typeof ccRender === 'function') ccRender(true);
+  renderPauseBanner();   // every reply: the login reply lands before S.user is set, so the banner must catch up after
+  if (!same && S.phaseFilter === 'cc' && typeof ccRender === 'function') ccRender(true);
 }
 function ordersPausedMsg() {
   const p = S.ordersPaused || {};
