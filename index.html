@@ -2241,7 +2241,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-15 · 17:05';
+const HUB_BUILD = '2026-12-15 · 17:31';
 
 // LEAD_COORDINATOR does the IA's work (IAs report to them), so every IA
 // permission applies; the Coordinator's store-approval steps are added where
@@ -2262,7 +2262,7 @@ function normRole(role) {
   if (r.replace(/[\s_-]+/g, '') === 'LEADCOORDINATOR') return 'LEAD_COORDINATOR';   // 'Lead Coordinator', 'lead-coordinator'…
   return r;
 }
-function roleLabel(role) { const r = normRole(role); return r === 'IS' ? 'IA' : r === 'LEAD_COORDINATOR' ? 'Lead Coordinator' : r; }
+function roleLabel(role) { const r = normRole(role); return r === 'IS' ? 'IA' : r === 'LEAD_COORDINATOR' ? 'LEAD COORDINATOR' : r; }
 function isLeadCoord(u = S.user) { return !!u && normRole(u.role) === 'LEAD_COORDINATOR'; }
 // Lead Coordinator's team, from the Users tab column `team`: '*' = everyone.
 function leadTeam(u = S.user) {
