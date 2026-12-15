@@ -1815,7 +1815,14 @@ html.dark .pause-banner .pb-ic{color:#E0A21B}
 html.dark .pause-banner{background:#2F2810;color:#F1CC6B;box-shadow:inset 0 0 0 1px #6B5A24,inset 5px 0 0 #E0A21B}
 html.dark .pause-banner .pb-tx b{color:#FFE2A0}
 html.dark .pause-banner .pb-btn{background:#3F74CF}
-@media (max-width:768px){.pause-banner .pb-row{align-items:flex-start;flex-wrap:wrap}.pause-banner .pb-btn{margin-left:36px}}
+/* phones: text gets the full width; Resume sits under it, lined up with the text */
+@media (max-width:768px){
+  .pause-banner{padding:14px 16px}
+  .pause-banner .pb-row{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:12px;row-gap:0;align-items:start}
+  .pause-banner .pb-ic{padding-top:1px}
+  .pause-banner .pb-btn{grid-column:2;justify-self:start;margin-top:10px}
+  .pause-banner .pb-row+.pb-row{padding-top:14px}
+}
 @media print{.pause-banner{display:none!important}}
 
 /* ═══ FAILED ACTIONS IN PLAIN WORDS (Dec 2026) ═══ */
@@ -2241,7 +2248,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-15 · 21:55';
+const HUB_BUILD = '2026-12-15 · 21:57';
 
 // LEAD_COORDINATOR does the IA's work (IAs report to them), so every IA
 // permission applies; the Coordinator's store-approval steps are added where
