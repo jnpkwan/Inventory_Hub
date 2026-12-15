@@ -2241,7 +2241,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-15 · 21:15';
+const HUB_BUILD = '2026-12-15 · 21:53';
 
 // LEAD_COORDINATOR does the IA's work (IAs report to them), so every IA
 // permission applies; the Coordinator's store-approval steps are added where
@@ -9577,7 +9577,7 @@ function renderPauseBanner() {
       <span class="pb-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.5 8v8M14.5 8v8"/></svg></span>
       <div class="pb-tx"><b>${title}</b><span>${text}${who(p)}</span></div>
       ${exec ? `<button class="btn btn-sm pb-btn" onclick="ccTogglePause('${which}')"><svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg> Resume</button>` : ''}</div>`;
-  el.innerHTML = (n ? row('New orders are paused', 'No replenishment order can be uploaded and no spare parts order raised until an Executive resumes. Orders already in progress keep moving.', n, 'new') : '')
+  el.innerHTML = (n ? row('New orders are paused', 'No replenishment order can be uploaded and no spare parts order raised. Orders already in progress keep moving.', n, 'new') : '')
     + (f ? row('Sending to warehouse is paused', "Tickets stay in Phase 3: the store's approval can't be recorded and fulfillment can't begin, and no spare parts order can be raised. Tickets already in Phase 4 keep moving.", f, 'phase4') : '');
   el.style.display = '';
 }
