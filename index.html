@@ -2205,15 +2205,18 @@ const STATUS_META = {
   'Completed':       {cls:'s-completed',dot:'#00695C', icon:'🏁'}
 };
 
-const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORDINATOR:'#00695C'};
+const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORDINATOR:'#00695C', LEAD_COORDINATOR:'#1A713E'};
 // MANAGER has Executive permissions for now. Every permission check reads the
 // role through permRole(), so giving Managers their own permissions later
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-15 · 12:00';
+const HUB_BUILD = '2026-12-15 · 18:00';
 
-const ROLE_ACTS_AS = { MANAGER: 'EXECUTIVE' };
+// LEAD_COORDINATOR does the IA's work (IAs report to them), so every IA
+// permission applies; the Coordinator's store-approval steps are added where
+// they're checked (isLeadCoord). Mirrors ROLE_ACTS_AS in Code.gs.
+const ROLE_ACTS_AS = { MANAGER: 'EXECUTIVE', LEAD_COORDINATOR: 'IS' };
 function permRole(role) { const r = normRole(role); return ROLE_ACTS_AS[r] || r; }
 
 // ── How the Users tab is read — mirrors _normRole/_storeKey/_storeList in Code.gs
@@ -2223,8 +2226,30 @@ function permRole(role) { const r = normRole(role); return ROLE_ACTS_AS[r] || r;
 // "IA" and "IS" are the same role. The Users tab may say either; inside the
 // Hub it's always 'IS' (every permission check uses that), and people always
 // SEE "IA" — see roleLabel().
-function normRole(role) { const r = String(role == null ? '' : role).trim().toUpperCase(); return r === 'IA' ? 'IS' : r; }
-function roleLabel(role) { const r = normRole(role); return r === 'IS' ? 'IA' : r; }
+function normRole(role) {
+  const r = String(role == null ? '' : role).trim().toUpperCase();
+  if (r === 'IA') return 'IS';
+  if (r.replace(/[\s_-]+/g, '') === 'LEADCOORDINATOR') return 'LEAD_COORDINATOR';   // 'Lead Coordinator', 'lead-coordinator'…
+  return r;
+}
+function roleLabel(role) { const r = normRole(role); return r === 'IS' ? 'IA' : r === 'LEAD_COORDINATOR' ? 'Lead Coordinator' : r; }
+function isLeadCoord(u = S.user) { return !!u && normRole(u.role) === 'LEAD_COORDINATOR'; }
+// Lead Coordinator's team, from the Users tab column `team`: '*' = everyone.
+function leadTeam(u = S.user) {
+  return String(u && u.team != null ? u.team : '').split(/[,;\r\n]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+}
+// Stores a Lead Coordinator sees: null = every store. Mirrors _leadStores in Code.gs.
+function leadStoreSet(u = S.user) {
+  const team = leadTeam(u);
+  if (team.includes('*') || String(u.assignedStores || '').trim() === '*') return null;
+  const set = new Set(storeList(u.assignedStores || ''));
+  (S.users || []).forEach(x => {
+    if (!team.includes(String(x.username || '').trim().toLowerCase())) return;
+    if (String(x.active).trim().toLowerCase() !== 'true') return;
+    storeList(x.assignedStores || '').forEach(st => set.add(st));
+  });
+  return set;
+}
 function storeKey(name) {
   return String(name == null ? '' : name).toUpperCase()
     .replace(/[.,'\u2019]/g, ' ')                 // "STA. ANA" = "STA ANA"
@@ -2575,12 +2600,21 @@ function ownerIAs() {
   return (S.users || []).filter(u => normRole(u.role) === 'IS' && String(u.active).trim().toLowerCase() === 'true' && ownerStoreSet(u.assignedStores))
     .sort((a, b) => String(a.name || a.username).localeCompare(String(b.name || b.username)));
 }
+// Lead Coordinator's choices: their coordinators (everyone's while team is *),
+// then the IAs, who report to them.
+function leadOwnerChoices() {
+  const team = leadTeam(), all = team.includes('*');
+  const coords = (S.users || []).filter(u => normRole(u.role) === 'COORDINATOR' && String(u.active).trim().toLowerCase() === 'true'
+      && ownerStoreSet(u.assignedStores) && (all || team.includes(String(u.username || '').trim().toLowerCase())))
+    .sort((a, b) => String(a.name || a.username).localeCompare(String(b.name || b.username)));
+  return coords.concat(ownerIAs());
+}
 function getOwnerView() {
   if (!canPickOwner()) return 'all';
   if (S.ownerView == null) {
     let saved = null;
     try { saved = localStorage.getItem('acacia_ownerView_' + S.user.username); } catch(e) {}
-    const mine = S.user.role === 'IS' && ownerStoreSet(ownerUser(S.user.username)?.assignedStores);
+    const mine = (S.user.role === 'IS' || isLeadCoord()) && ownerStoreSet(ownerUser(S.user.username)?.assignedStores);
     S.ownerViewChosen = !!saved;
     S.ownerView = saved || (mine ? 'me' : 'all');
   }
@@ -2608,9 +2642,9 @@ function applyOwnerView(records) {
 function ownerToggle() {
   if (!canPickOwner()) return '';
   const v = getOwnerView();
-  const me = S.user.role === 'IS' && ownerStoreSet(ownerUser(S.user.username)?.assignedStores);
+  const me = (S.user.role === 'IS' || isLeadCoord()) && ownerStoreSet(ownerUser(S.user.username)?.assignedStores);
   const opt = (val, label) => `<option value="${esc(val)}" ${v === val ? 'selected' : ''}>${esc(label)}</option>`;
-  const others = ownerIAs().filter(u => u.username !== S.user.username);
+  const others = isLeadCoord() ? leadOwnerChoices() : ownerIAs().filter(u => u.username !== S.user.username);
   // An IA always sees a "My stores" line. Without a list it's greyed and says
   // why — so a missing or '*' entry in the Users tab is visible, not silent.
   const mine = me ? opt('me', 'My stores')
@@ -2623,7 +2657,7 @@ function ownerToggle() {
   return `<label class="owner-view" onclick="event.stopPropagation()">Showing
     <select class="fs${v !== 'all' ? ' active' : ''}" onchange="setOwnerView(this.value)">
       ${mine}${opt('all', 'All stores')}${why}
-      ${others.map(u => opt(u.username, `${u.name || u.username}'s stores`)).join('')}
+      ${others.map(u => opt(u.username, `${u.name || u.username}'s stores${isLeadCoord() ? (normRole(u.role) === 'IS' ? ' · IA' : ' · Coordinator') : ''}`)).join('')}
     </select></label>`;
 }
 
@@ -2665,7 +2699,14 @@ function startApp() {
   document.getElementById('user-nm').textContent = u.name || u.username;
   document.getElementById('user-role-badge').textContent = roleLabel(u.role);
   const ccBtn = document.getElementById('cc-btn');
-  if (ccBtn) ccBtn.style.display = permRole(u.role) === 'EXECUTIVE' ? '' : 'none';
+  if (ccBtn) {
+    const lead = isLeadCoord(u);
+    ccBtn.style.display = permRole(u.role) === 'EXECUTIVE' || lead ? '' : 'none';
+    const lbl = ccBtn.querySelector('.cc-lbl');
+    if (lbl) lbl.textContent = lead ? ' Team KPIs' : ' Command Center';
+    ccBtn.title = lead ? 'Team KPIs' : 'Executive Command Center';
+    ccBtn.setAttribute('aria-label', lead ? 'Team KPIs' : 'Command Center');
+  }
 
   // Month filtering was removed: a July ticket still in transit is work that
   // needs doing in September, and scoping the view to one month hid it.
@@ -3791,7 +3832,7 @@ function buildDetail(r, span = 13) {
   // EXECUTIVE-only — so IAs could edit quantities (canEditQty allows IS) yet
   // could not submit the approval. Name kept per the locked `sm` identifiers.
   const canApproveSM  = role==='IS' || role==='EXECUTIVE';
-  const canApproveStore = role==='COORDINATOR'||role==='EXECUTIVE';
+  const canApproveStore = role==='COORDINATOR'||role==='EXECUTIVE'||isLeadCoord();
   const canFulfill    = role==='IS'||role==='EXECUTIVE';
   const canUndo       = role==='IS'||role==='EXECUTIVE';   // every Undo is IA/Executive only
   // Every Undo lives in its panel's header, right side, just before the status
@@ -4082,7 +4123,7 @@ function buildDetail(r, span = 13) {
   try {
     const sLines = r.orderLines ? JSON.parse(r.orderLines) : [];
     if (sLines.length && (storeSt === 'Changes Requested' || storeSt === 'Approved')) {
-      const canEditStore = (role === 'EXECUTIVE' || role === 'COORDINATOR') && storeSt === 'Changes Requested';
+      const canEditStore = (role === 'EXECUTIVE' || role === 'COORDINATOR' || isLeadCoord()) && storeSt === 'Changes Requested';
       const storeEditBuf = P3_EDITS['store:' + uid];
       const isDirty = !!storeEditBuf;
       // True if at least one line on the record already has a saved storeOrder
@@ -8662,7 +8703,7 @@ function kpiExecs(users) {
   if (S.user && permRole(S.user.role) === 'EXECUTIVE') set.add(String(S.user.username).toLowerCase());
   return set;
 }
-function kpiIsViewer() { return permRole(S.user?.role) === 'EXECUTIVE'; }   // Executives and Managers
+function kpiIsViewer() { return permRole(S.user?.role) === 'EXECUTIVE' || isLeadCoord(); }   // Executives, Managers, Lead Coordinators
 function ccSetKpiDays(d) { ccPrefs().kpiDays = d; ccSavePrefs(); ccRender(true); }
 
 // System checks from getHealth plus what the page itself measured.
@@ -8766,7 +8807,7 @@ function ccToggleGroup(key) {
 }
 
 function openCommandCenter() {
-  if (permRole(S.user?.role) !== 'EXECUTIVE') return;
+  if (permRole(S.user?.role) !== 'EXECUTIVE' && !isLeadCoord()) return;
   S.phaseFilter = 'cc'; S.subFilter = ''; S.expandedId = null;
   renderAll();
   if (!S._cc || !S._cc.loadedAt) ccLoad();
@@ -8816,6 +8857,12 @@ async function ccLoad() {
   }
   const t0 = performance.now();
   const settle = (p, ok, bad) => p.then(ok).catch(e => bad(e.message || String(e)));
+  if (isLeadCoord()) {   // Team KPIs only: they come from the tickets
+    await settle(loadData(), () => {}, () => {});
+    cc.loading = false; cc.loadedAt = new Date().toISOString();
+    if (S.phaseFilter === 'cc') ccRender(true);
+    return;
+  }
   await Promise.all([
     settle(gasGet('ping', {}), () => { cc.ping = { ok: true, ms: Math.round(performance.now() - t0) }; }, e => { cc.ping = { ok: false, error: e }; }),
     settle(loadData(), () => {}, () => {}),
@@ -9225,7 +9272,7 @@ function ccRender(force) {
       })()}
       </div>
       <div class="cc-empty" style="padding-top:8px"><b>Typical</b> means half were faster and half slower. <b>Received within ${ATTN_DEFAULT_DAYS} days</b>: share of deliveries that reached the store within ${ATTN_DEFAULT_DAYS} days of leaving the warehouse — the same ${ATTN_DEFAULT_DAYS} days after which Needs Attention asks the IA to follow up. Each task counts for the person who did it, timed from the step before. <b>Our team</b> steps are time we control — only those count toward a person; <b>Waiting on</b> steps show the process, not the person. Not counted: Executives' and Managers' own actions, steps filled in automatically when an order is created, and orders brought over from the old system. Warehouse &amp; delivery is counted in whole days, by team and route — the warehouse doesn't use the Hub, so there's no per-person view, and units are what was ordered (the Hub doesn't record what was actually shipped). The first weeks have little data — trust the counts first, the times after about a month.</div>`;
-    kpiPanel = panel('cc-kpi', '10', 'Team KPIs', `<span class="wf-status-badge wfs-sent">Executives &amp; Managers</span>`, kpiBody);
+    kpiPanel = panel('cc-kpi', isLeadCoord() ? '1' : '10', 'Team KPIs', `<span class="wf-status-badge wfs-sent">${isLeadCoord() ? (leadStoreSet() ? 'Your stores' : 'All stores') : 'Executives &amp; Managers'}</span>`, kpiBody);
   }
 
 
@@ -9250,6 +9297,14 @@ function ccRender(force) {
           }).join(''));
       }).join('');
 
+  if (isLeadCoord()) {   // Lead Coordinators: the Team KPIs and nothing else
+    el.innerHTML = `<div class="cc-head">
+      <span class="cc-title">🛰 Team KPIs</span>
+      <span class="cc-sub">${cc.loading ? 'Checking…' : cc.loadedAt ? 'Checked ' + histStamp(cc.loadedAt) : ''}</span>
+      <button class="btn btn-outline btn-sm" style="margin-left:auto" onclick="ccLoad()" ${cc.loading ? 'disabled' : ''}>↻ Recheck</button>
+    </div>` + kpiPanel;
+    return;
+  }
   el.innerHTML = head + kpis
     + panel('cc-sys',  '1', 'System', badge(sysR, sysA, 'All passing'), sysBody)
     + panel('cc-err',  '2', 'Failed Actions', cc.errors.length ? `<span class="wf-status-badge wfs-changes">${cc.errors.length} in 30 days</span>` : `<span class="wf-status-badge wfs-approved">None</span>`, errBody)
@@ -9468,6 +9523,7 @@ function p1AssignedSet()  {
   if (!S.user) return null;
   if (permRole(S.user.role) === 'EXECUTIVE') return null;
   if (S.user.role === 'IS') return null;   // IAs access every store; their list is ownership only
+  if (isLeadCoord()) return leadStoreSet();
   const raw = (S.user.assignedStores || '').trim();
   if (raw === '*') return null;
   return new Set(storeList(raw));
