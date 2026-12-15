@@ -2234,7 +2234,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-15 · 22:00';
+const HUB_BUILD = '2026-12-15 · 22:30';
 
 // LEAD_COORDINATOR does the IA's work (IAs report to them), so every IA
 // permission applies; the Coordinator's store-approval steps are added where
@@ -8958,7 +8958,7 @@ function ccRender(force) {
       <span class="cc-title">🛰 Command Center</span>
       <span class="cc-sub">${cc.loading ? 'Checking…' : cc.loadedAt ? 'Checked ' + histStamp(cc.loadedAt) : ''}</span>
       <button class="btn btn-sm ${S.ordersPaused ? 'cc-resume' : 'cc-pause'}" style="margin-left:auto" onclick="ccTogglePause('new')" title="${S.ordersPaused ? 'Let new orders be created again' : 'Stop new orders being created; orders in progress carry on'}">${S.ordersPaused ? '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg> Resume new orders' : '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg> Pause new orders'}</button>
-      <button class="btn btn-sm ${S.p4Paused ? 'cc-resume' : 'cc-pause'}" onclick="ccTogglePause('phase4')" title="${S.p4Paused ? 'Let tickets move into Phase 4 again' : 'Keep tickets in Phase 3: no store approval, no Begin Fulfillment, no spare parts orders'}">${S.p4Paused ? '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg> Resume sending to Phase 4' : '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg> Pause sending to Phase 4'}</button>
+      <button class="btn btn-sm ${S.p4Paused ? 'cc-resume' : 'cc-pause'}" onclick="ccTogglePause('phase4')" title="${S.p4Paused ? 'Let tickets move into Phase 4 again' : 'Keep tickets in Phase 3: no store approval, no Begin Fulfillment, no spare parts orders'}">${S.p4Paused ? '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg> Resume sending to warehouse' : '<svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg> Pause sending to warehouse'}</button>
       <button class="btn btn-outline btn-sm" onclick="ccExportReport()" ${cc.loadedAt && !cc.loading && !cc.offline ? '' : 'disabled'} title="Excel for the team: anomalies, stuck tickets and stores with no delivery">⬇ Download report</button>
       <button class="btn btn-outline btn-sm" onclick="ccLoad()" ${cc.loading ? 'disabled' : ''}>↻ Recheck</button>
     </div>`;
@@ -9436,7 +9436,7 @@ async function gasGet(action, params={}) {
 /* ── Pause switches (Executives, in the Command Center) ────────────────────
    'new'    — Pause new orders: no Upload Replenishment Order, no spare parts
               order, no manual entry.
-   'phase4' — Pause sending to Phase 4: no ticket moves from Phase 3 into
+   'phase4' — Pause sending to warehouse: no ticket moves from Phase 3 into
               Phase 4 (the store's approval, Begin Fulfillment), and no spare
               parts order (it lands in Phase 4). Slows what reaches the warehouse.
    The server enforces both and says in every answer whether each is on
@@ -9456,7 +9456,7 @@ function ordersPausedMsg() {
 }
 function p4PausedMsg() {
   const p = S.p4Paused || {};
-  return 'Sending orders to Phase 4 is paused' + (p.name ? ' by ' + p.name : '') + '. The ticket stays in Phase 3 until an Executive resumes it in the Command Center.';
+  return 'Sending to warehouse is paused' + (p.name ? ' by ' + p.name : '') + '. The ticket stays in Phase 3 until an Executive resumes it in the Command Center.';
 }
 function ordersPausedStop() { if (!S.ordersPaused) return false; toast(ordersPausedMsg(), 'err'); return true; }
 function p4PausedStop()     { if (!S.p4Paused) return false; toast(p4PausedMsg(), 'err'); return true; }
@@ -9472,7 +9472,7 @@ function renderPauseBanner() {
       <div class="pb-tx"><b>${title}</b><span>${text}${who(p)}</span></div>
       ${exec ? `<button class="btn btn-sm pb-btn" onclick="ccTogglePause('${which}')"><svg class="pz-ic" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg> Resume</button>` : ''}</div>`;
   el.innerHTML = (n ? row('New orders are paused', 'No replenishment order can be uploaded and no spare parts order raised until an Executive resumes. Orders already in progress keep moving.', n, 'new') : '')
-    + (f ? row('Sending orders to Phase 4 is paused', "Tickets stay in Phase 3: the store's approval can't be recorded and fulfillment can't begin, and no spare parts order can be raised. Tickets already in Phase 4 keep moving.", f, 'phase4') : '');
+    + (f ? row('Sending to warehouse is paused', "Tickets stay in Phase 3: the store's approval can't be recorded and fulfillment can't begin, and no spare parts order can be raised. Tickets already in Phase 4 keep moving.", f, 'phase4') : '');
   el.style.display = '';
 }
 async function ccTogglePause(which = 'new') {
@@ -9480,14 +9480,14 @@ async function ccTogglePause(which = 'new') {
   const p4 = which === 'phase4';
   const on = !(p4 ? S.p4Paused : S.ordersPaused);
   const ask = p4
-    ? (on ? "Pause sending orders to Phase 4?\n\nTickets stay in Phase 3: nobody can record the store's approval or begin fulfillment, and no spare parts order can be raised, until you resume. Tickets already in Phase 4 keep moving."
-          : 'Resume sending orders to Phase 4?')
+    ? (on ? "Pause sending to warehouse?\n\nTickets stay in Phase 3: nobody can record the store's approval or begin fulfillment, and no spare parts order can be raised, until you resume. Tickets already in Phase 4 keep moving."
+          : 'Resume sending to warehouse?')
     : (on ? 'Pause new orders?\n\nNobody can upload a replenishment order or raise a spare parts order until you resume. Orders already in progress keep moving.'
           : 'Resume new orders?');
   if (!confirm(ask)) return;
   try {
     await gasPost('setOrderPause', { username: S.user.username, paused: on, which: p4 ? 'phase4' : 'new' });
-    toast(p4 ? (on ? 'Sending to Phase 4 paused' : 'Sending to Phase 4 resumed') : (on ? 'New orders paused' : 'New orders resumed'));
+    toast(p4 ? (on ? 'Sending to warehouse paused' : 'Sending to warehouse resumed') : (on ? 'New orders paused' : 'New orders resumed'));
   } catch (e) { toast(e.message, 'err'); }
   renderPauseBanner();
   if (S.phaseFilter === 'cc') ccRender(true);
