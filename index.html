@@ -1817,6 +1817,13 @@ html.dark .pause-banner .pb-tx b{color:#FFE2A0}
 html.dark .pause-banner .pb-btn{background:#3F74CF}
 @media (max-width:768px){.pause-banner .pb-row{align-items:flex-start;flex-wrap:wrap}.pause-banner .pb-btn{margin-left:36px}}
 @media print{.pause-banner{display:none!important}}
+
+/* ═══ FAILED ACTIONS IN PLAIN WORDS (Dec 2026) ═══ */
+.err-explain{padding:4px 0 10px;font-size:13.5px;line-height:1.5;color:var(--rk-carbon,#333)}
+.err-explain p{margin:0 0 4px}
+.err-act{font-weight:700;margin-right:8px}
+.err-raw{display:block;font-size:11.5px;color:var(--rk-muted,#888);word-break:break-word;margin-top:2px}
+.err-calm-h{margin:16px 0 6px;font:700 11px var(--rk-display,Montserrat,sans-serif);letter-spacing:.14em;text-transform:uppercase;color:var(--rk-muted,#888)}
 </style>
 </head>
 <body>
@@ -2234,7 +2241,7 @@ const ROLE_COLORS = {EXECUTIVE:'#1B4DA0', MANAGER:'#12294E', IS:'#22A749', COORD
 // starts here. The account still shows MANAGER. Mirrors permRole in Code.gs.
 // Shown next to "Live" so anyone can confirm which build they're running.
 // Change it with every release of this file.
-const HUB_BUILD = '2026-12-15 · 22:30';
+const HUB_BUILD = '2026-12-15 · 17:05';
 
 // LEAD_COORDINATOR does the IA's work (IAs report to them), so every IA
 // permission applies; the Coordinator's store-approval steps are added where
@@ -2559,7 +2566,7 @@ function loadUsers(attempt = 0) {
   if (_usersReq) return _usersReq;
   clearTimeout(_usersRetry);
   // A unique URL every time, so no cache can answer with an old list.
-  const request = gasGet('getUsers', { _: Date.now() });
+  const request = gasGet('getUsers', { _: Date.now(), username: S.user?.username || '' });
   const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('no reply after 20 seconds')), USERS_TIMEOUT_MS));
   const redraw  = () => { if (S.phaseFilter === 'p3' || S.phaseFilter === 'p4') renderAll(); };
   const who = S.user.username;
@@ -8828,6 +8835,87 @@ function ccGroup(list, keyFn) {
   });
   return Object.values(g).sort((a, b) => (a.sev === b.sev ? b.items.length - a.items.length : a.sev === 'red' ? -1 : 1));
 }
+/* ── Failed Actions in plain words ───────────────────────────────────────
+   ccExplain(detail) turns a raw log line ("updateCDF: Record not found: id-…
+   · POST · fields: …") into a short title, what happened, what to do, and
+   whether it's harmless (grey, not counted as a failure). Add a rule here when
+   a new kind of message shows up; anything unmatched is shown as it is. */
+const CC_ACTION_WORDS = {
+  getCDFs: 'loading tickets', updateCDF: 'saving a ticket', addCDF: 'creating a ticket', batchCreateCDFs: 'uploading orders',
+  deleteCDF: 'deleting a ticket', getUsers: 'loading the user list', getActivity: 'loading ticket history',
+  getHealth: 'running the Command Center checks', getReconciliationHistory: 'loading Phase 1 history',
+  getPhase2History: 'loading Phase 2 history', logReconciliation: 'saving a Phase 1 run', logPhase2Run: 'saving a Phase 2 run',
+  getBibleLastModified: 'checking the Bible', getBibleStoresForUser: 'loading stores from the Bible',
+  getBibleProductsForUser: 'loading products from the Bible', getBibleProductPrices: 'loading prices from the Bible',
+  dismissErrors: 'dismissing failed actions', setOrderPause: 'pausing or resuming orders', login: 'signing in',
+  logout: 'signing out', ping: 'checking the connection',
+};
+function ccActionOf(detail) { const d = String(detail || ''), i = d.indexOf(': '); return i < 0 ? '' : d.slice(0, i); }
+function ccActionWords(detail) { const a = ccActionOf(detail); return CC_ACTION_WORDS[a] || a || 'unknown request'; }
+const CC_EXPLAIN = [
+  { re: /lost in transit/i, key: 'lost', title: 'Save never reached the server',
+    what: 'The save left the Hub but its data was dropped on the way to Google, so nothing was saved. The Hub already tried again once by itself.',
+    todo: 'Ask the person named on each line to redo their change on that ticket. If the same device keeps showing up, have them try another browser or network.' },
+  { re: /refused — not signed in/i, read: true, key: 'auth-read', harmless: true, title: 'Asked to sign in again',
+    what: "Their Hub asked for data with a sign-in the server no longer accepts, so the Hub sent them back to the sign-in screen. Usual reasons: a tab left open from before the Dec 15 security update, a laptop waking up after the sign-in ran out (12 hours unused, or 7 days), or an old copy of the Hub. Nothing was saved or lost — it was only reading.",
+    todo: 'Nothing. If the same name keeps appearing, ask them to reload the Hub with ⌘⌥R.' },
+  { re: /refused — not signed in/i, key: 'auth-write', title: "Save refused — they had to sign in again",
+    what: "They tried to save while their sign-in was no longer accepted, so the save wasn't made and the Hub sent them to the sign-in screen.",
+    todo: 'Ask them to sign in and redo that change on the ticket shown.' },
+  { re: /locked for 15 minutes/i, key: 'lockout', title: 'Sign-in locked after 5 wrong passwords',
+    what: 'Someone typed the wrong password 5 times in a row for this username, so it was locked for 15 minutes. It unlocks by itself.',
+    todo: "If it wasn't that person, someone may be guessing their password: type a new one into their password cell in the Users tab." },
+  { re: /Too many wrong passwords/i, key: 'locked-try', harmless: true, title: 'Tried to sign in while locked',
+    what: 'Someone tried to sign in during the 15-minute lock after 5 wrong passwords. The server refused, as intended.',
+    todo: 'Nothing. It unlocks by itself after 15 minutes.' },
+  { re: /New orders are paused/i, key: 'paused-new', harmless: true, title: 'Blocked by the pause on new orders',
+    what: 'Someone tried to create an order while new orders were paused. It was blocked, as intended.',
+    todo: "Nothing. Resume new orders in the Command Center when you're ready." },
+  { re: /Sending to warehouse is paused/i, key: 'paused-whs', harmless: true, title: 'Blocked by the pause on sending to warehouse',
+    what: 'Someone tried to move a ticket into Phase 4 (or raise a spare parts order) while sending to warehouse was paused. It was blocked, as intended.',
+    todo: "Nothing. Resume sending to warehouse in the Command Center when you're ready." },
+  { re: /can't be in the future/i, key: 'future', harmless: true, title: 'Future date refused',
+    what: 'Someone entered a date later than today on a ticket, so the save was refused and they were told to use today or an earlier date.',
+    todo: 'Nothing.' },
+  { re: /already exists/i, key: 'dup', harmless: true, title: 'Store order already in the Hub',
+    what: "An upload or entry used a store order number that's already in the Hub, so it wasn't created a second time.",
+    todo: 'Nothing if it was a re-upload. Otherwise check the store order number.' },
+  { re: /not assigned to store/i, key: 'not-assigned', title: 'Tried to work on a store outside their list',
+    what: "The request touched a store that isn't in that person's row in the Users tab, so it was refused.",
+    todo: 'If they should cover that store, add it to their assignedStores in the Users tab. Otherwise nothing.' },
+  { re: /^Record not found/i, key: 'gone', title: 'Ticket no longer exists',
+    what: 'They acted on a ticket that had been deleted, usually from a screen that still showed it.',
+    todo: 'Usually nothing; reloading the Hub clears it. If it keeps happening, check the ActivityLog for who deleted the ticket.' },
+  { re: /^User not found/i, key: 'no-user', title: 'Unknown or switched-off user',
+    what: "A request came with a username that doesn't exist, or is switched off (active = FALSE) in the Users tab.",
+    todo: "If it's someone who should have access, check their row in the Users tab." },
+  { re: /^Only Executives|for Executives only|can only delete records you created/i, key: 'role', title: 'Not allowed for their role',
+    what: "Someone tried something their role can't do, and the server refused it.",
+    todo: 'Nothing, unless they should be allowed. Then change their role in the Users tab.' },
+  { re: /^Unknown action/i, key: 'unknown-action', title: 'Hub and server out of step',
+    what: "The Hub asked the server for something it doesn't know. Usually Code.gs wasn't redeployed after a Hub update, or someone is on an old copy of the Hub.",
+    todo: 'Redeploy the latest Code.gs (Deploy → Manage deployments → edit → New version), and have them reload with ⌘⌥R.' },
+  { re: /Missing required field|^Username required|No CDFs provided|recordId required|Username and password required/i, key: 'incomplete', title: 'Incomplete request',
+    what: "A request reached the server without something it needs. Usually an old copy of the Hub, or someone opening the server's web address by hand.",
+    todo: 'If it keeps coming from the Hub, send Claude a screenshot of this group.' },
+  { re: /not found\. Run bootstrapSheets|tab not found|is missing its|missing required columns|could not find a header row/i, key: 'sheet', title: 'A tab or column is missing',
+    what: "The server couldn't find a tab or column it reads, in the Hub sheet or the Bible. Someone may have renamed or deleted it.",
+    todo: 'Check the tab or column named in the message below and put its name back.' },
+  { re: /invoked too many times|maximum execution time|timed out|timeout|Service .*(failed|unavailable)|try again later|Internal error|Too many simultaneous/i, key: 'google', title: 'Google was busy',
+    what: "Google's servers were overloaded or too slow for this request. Nothing in the Hub is broken.",
+    todo: 'Ask them to try again. If it happens many times a day, send Claude a screenshot.' },
+];
+function ccExplain(detail) {
+  const d = String(detail || ''), i = d.indexOf(': ');
+  const action = i < 0 ? '' : d.slice(0, i), msg = i < 0 ? d : d.slice(i + 2);
+  const read = /^(get|ping)/.test(action);
+  const r = CC_EXPLAIN.find(x => x.re.test(msg) && (x.read === undefined || x.read === read));
+  if (r) return { key: r.key, title: r.title, what: r.what, todo: r.todo, harmless: !!r.harmless };
+  return { key: 'raw:' + ccErrorKind(d), title: ccErrorKind(d), harmless: false,
+    what: "There's no plain explanation for this one yet. The full message is on each line below.",
+    todo: 'If it keeps happening, send Claude a screenshot of this group.' };
+}
+
 // Error text without its specifics, so "not assigned to store: X" and
 // "…: Y" count as one kind of failure.
 function ccErrorKind(detail) {
@@ -8907,7 +8995,9 @@ async function ccLoad() {
     settle(gasGet('getHealth', { username: u }), h => { cc.health = h;
       // Failed logins are left out: nearly always a mistyped password. The
       // ActivityLog sheet still records them.
-      cc.errors = (h?.activity?.errors || []).filter(e => !/^login:/i.test(String(e.detail || ''))); }, e => { cc.healthError = e; }),
+      const all = (h?.activity?.errors || []).filter(e => !/^login:/i.test(String(e.detail || '')) || /locked for/i.test(String(e.detail || '')));
+      cc.errors = all.filter(e => !ccExplain(e.detail).harmless);      // real failures: these are the counts
+      cc.harmless = all.filter(e => ccExplain(e.detail).harmless); }, e => { cc.healthError = e; }),
     settle(gasGet('getBibleStoresForUser', { username: u }), st => { cc.stores = Array.isArray(st) ? st : []; }, e => { cc.storesError = e; }),
     settle(gasGet('getBibleProductPrices', { username: u }), pm => { cc.prices = pm && typeof pm === 'object' ? pm : {}; }, e => { cc.pricesError = e; }),
     settle(gasGet('getBibleLastModified', {}), m => { cc.bibleMod = m; }, () => {}),
@@ -9318,24 +9408,39 @@ function ccRender(force) {
 
   S._errIds = [];
   const errBody = cc.healthError ? `<div class="cc-empty">Couldn't read the log — see System.</div>`
-    : !cc.errors.length ? `<div class="cc-empty">No failed actions in the last 30 days.</div>`
-    : ccGroup(cc.errors.map(e => ({ ...e, sev: (Date.now() - new Date(e.timestamp)) < 86400000 ? 'red' : 'amber' })), e => ccErrorKind(e.detail)).map(g => {
-        const users = [...new Set(g.items.map(e => e.username || '?'))];
-        const ids = g.items.map(e => e.id).filter(Boolean);
-        const slot = (S._errIds = S._errIds || []).push(ids) - 1;   // a number in the click handler — error text can hold quotes
-        const dismiss = ids.length ? `<div class="err-dismiss"><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();ccDismissErrors(${slot})">✓ Dismiss ${ids.length === 1 ? 'this' : 'these ' + ids.length}</button>
-            <span>Hides ${ids.length === 1 ? 'it' : 'them'} here for everyone. The rows stay in the ActivityLog sheet.</span></div>` : '';
-        const lostHelp = /lost in transit/i.test(g.key)
-          ? `<div class="cc-empty" style="padding:6px 0 10px"><b>What happened:</b> the save left the Hub but its data was dropped on the way to Google, so nothing was saved. The Hub already tried again once by itself.<br><b>What to do:</b> ask the person named on each line to redo their change on that ticket. If the same device keeps showing up, have them try another browser or network.</div>`
-          : '';
-        return groupRow('err:' + g.key, g.sev, g.label,
-          `${plural(g.items.length, 'time')} · ${users.slice(0, 3).join(', ')}${users.length > 3 ? '…' : ''} · last ${histStamp(g.items[0].timestamp)}`,
-          lostHelp + dismiss + g.items.map(e => {
-            const r = e.recordId ? S.records.find(x => x.id === e.recordId) : null;
-            return li(esc(histStamp(e.timestamp)), esc(e.username || '?'),
-              (r ? tLink(r) + ' · ' : '') + esc(e.detail || ''));
-          }).join(''));
-      }).join('');
+    : !cc.errors.length && !(cc.harmless || []).length ? `<div class="cc-empty">No failed actions in the last 30 days.</div>`
+    : (() => {
+        // One group per kind of failure, in plain words. Real failures first
+        // (red if any in the last 24 hours), then the harmless ones in grey.
+        const groups = {};
+        [...cc.errors, ...(cc.harmless || [])].forEach(e => {
+          const x = ccExplain(e.detail);
+          const g = groups[x.key] = groups[x.key] || { key: x.key, x, items: [] };
+          g.items.push(e);
+        });
+        const list = Object.values(groups).map(g => ({ ...g,
+          sev: g.x.harmless ? 'grey' : g.items.some(e => (Date.now() - new Date(e.timestamp)) < 86400000) ? 'red' : 'amber' }))
+          .sort((a, b) => ({ red: 0, amber: 1, grey: 2 }[a.sev] - { red: 0, amber: 1, grey: 2 }[b.sev]) || b.items.length - a.items.length);
+        const row = g => {
+          g.items.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+          const users = [...new Set(g.items.map(e => e.username || '?'))];
+          const ids = g.items.map(e => e.id).filter(Boolean);
+          const slot = (S._errIds = S._errIds || []).push(ids) - 1;   // a number in the click handler — error text can hold quotes
+          const dismiss = ids.length ? `<div class="err-dismiss"><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();ccDismissErrors(${slot})">✓ Dismiss ${ids.length === 1 ? 'this' : 'these ' + ids.length}</button>
+              <span>Hides ${ids.length === 1 ? 'it' : 'them'} here for everyone. The rows stay in the ActivityLog sheet.</span></div>` : '';
+          const help = `<div class="err-explain"><p><b>What happened:</b> ${esc(g.x.what)}</p><p><b>What to do:</b> ${esc(g.x.todo)}</p></div>`;
+          return groupRow('err:' + g.key, g.sev, g.x.title,
+            `${plural(g.items.length, 'time')} · ${users.slice(0, 3).join(', ')}${users.length > 3 ? '…' : ''} · last ${histStamp(g.items[0].timestamp)}`,
+            help + dismiss + g.items.map(e => {
+              const r = e.recordId ? S.records.find(x => x.id === e.recordId) : null;
+              return li(esc(histStamp(e.timestamp)), esc(e.username || '?'),
+                (r ? tLink(r) + ' · ' : '') + `<span class="err-act">${esc(ccActionWords(e.detail))}</span><span class="err-raw">${esc(e.detail || '')}</span>`);
+            }).join(''));
+        };
+        const real = list.filter(g => g.sev !== 'grey'), calm = list.filter(g => g.sev === 'grey');
+        return (real.length ? real.map(row).join('') : `<div class="cc-empty">No real failures in the last 30 days.</div>`)
+          + (calm.length ? `<div class="err-calm-h">No action needed — the system did what it should</div>` + calm.map(row).join('') : '');
+      })();
 
   if (isLeadCoord()) {   // Lead Coordinators: the Team KPIs and nothing else
     el.innerHTML = `<div class="cc-head">
@@ -9347,7 +9452,8 @@ function ccRender(force) {
   }
   el.innerHTML = head + kpis
     + panel('cc-sys',  '1', 'System', badge(sysR, sysA, 'All passing'), sysBody)
-    + panel('cc-err',  '2', 'Failed Actions', cc.errors.length ? `<span class="wf-status-badge wfs-changes">${cc.errors.length} in 30 days</span>` : `<span class="wf-status-badge wfs-approved">None</span>`, errBody)
+    + panel('cc-err',  '2', 'Failed Actions', (cc.errors.length ? `<span class="wf-status-badge wfs-changes">${cc.errors.length} in 30 days</span>` : `<span class="wf-status-badge wfs-approved">None</span>`)
+        + ((cc.harmless || []).length ? ` <span class="wf-status-badge wfs-pending">${cc.harmless.length} no action needed</span>` : ''), errBody)
     + panel('cc-acacia', '3', 'Check Against Acacia', !S._acacia ? '<span class="wf-status-badge wfs-sent">Report only</span>' : badge(acR, acA, 'All match'), acaciaBody)
     + panel('cc-cov',  '4', `No Delivery or Order in ${CC_DELIVERY_WINDOW} Days`, coverage.length ? `<span class="wf-status-badge wfs-partial">${coverage.length} store${coverage.length !== 1 ? 's' : ''}</span>` : `<span class="wf-status-badge wfs-approved">All covered</span>`, covBody)
     + panel('cc-vis',  '5', 'Who Sees Each Ticket', !users || !vis || !vis.iaLists ? '' : badge(visR, visA, 'Everyone covered'), visBody)
